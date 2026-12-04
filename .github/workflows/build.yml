@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iOS
+            sdk: iphoneos
+          - name: macOS
+            sdk: macosx
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AudioBooks.xcodeproj \
+            -target AudioBooks \
+            -sdk ${{ matrix.sdk }} \
+            -configuration Release \
+            SYMROOT="$PWD/build" \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=${{ matrix.sdk == 'macosx' && 'YES' || 'NO' }} \
+            DEVELOPMENT_TEAM="" \
+            build | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Package (iOS, unsigned .ipa)
+        if: matrix.sdk == 'iphoneos'
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/AudioBooks.app Payload/
+          zip -qr Audiobooks-unsigned.ipa Payload
+
+      - name: Package (macOS)
+        if: matrix.sdk == 'macosx'
+        run: |
+          cd build/Release
+          ditto -c -k --keepParent AudioBooks.app ../../Audiobooks-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Audiobooks-${{ matrix.name }}
+          path: |
+            Audiobooks-unsigned.ipa
+            Audiobooks-macOS.zip
+          if-no-files-found: ignore
