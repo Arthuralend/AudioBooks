@@ -57,3 +57,22 @@ Config/Info.plist   фоновый звук, доступ через «Файл�
 Где лежат книги:
 - **iOS/iPadOS** — папка «Документы» приложения (видна в «Файлах»).
 - **macOS** — `~/Library/Containers/com.arthuralend.audiobooks/Data/Documents/Audiobooks` (кнопка «Показать папку в Finder» в меню).
+
+## Сборка в GitHub Actions
+
+- **Build** — проверочная сборка без подписи при каждом пуше (артефакты: `.app` для Mac, неподписанный `.ipa`).
+- **Release (signed)** — подпись вашим аккаунтом Apple Developer:
+  iOS-сборка загружается в **TestFlight**, Mac-версия подписывается **Developer ID** и проходит нотаризацию (артефакт `Audiobooks-macOS-signed`).
+  Запуск: *Actions › Release (signed) › Run workflow* или пуш тега `v*`.
+
+Секреты репозитория (*Settings › Secrets and variables › Actions*):
+
+| Секрет | Где взять |
+|---|---|
+| `ASC_KEY_ID` | App Store Connect › Пользователи и доступ › Интеграции › Ключи App Store Connect API (ключ с ролью **Admin**) |
+| `ASC_ISSUER_ID` | там же, над списком ключей |
+| `ASC_KEY_P8` | содержимое скачанного файла `AuthKey_XXXX.p8` |
+| `TEAM_ID` | developer.apple.com › Membership |
+
+Перед первой загрузкой создайте в App Store Connect приложение с Bundle ID `com.arthuralend.audiobooks`.
+Номер сборки берётся из номера запуска workflow, поэтому каждая загрузка уникальна.

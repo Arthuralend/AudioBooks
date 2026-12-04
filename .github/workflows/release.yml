@@ -1,0 +1,163 @@
+name: Release (signed)
+
+# Запуск: вкладка Actions › «Release (signed)» › Run workflow,
+# или пуш тега вида v1.0.0.
+#
+# Нужны секреты репозитория (Settings › Secrets and variables › Actions):
+#   ASC_KEY_ID     — Key ID ключа App Store Connect API (роль Admin)
+#   ASC_ISSUER_ID  — Issuer ID
+#   ASC_KEY_P8     — полное содержимое файла AuthKey_XXXX.p8
+#   TEAM_ID        — Team ID (developer.apple.com › Membership)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "iOS → TestFlight"
+        type: boolean
+        default: true
+      macos:
+        description: "macOS → Developer ID + нотаризация"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+env:
+  ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+  ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+  TEAM_ID: ${{ secrets.TEAM_ID }}
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  ios:
+    name: iOS → TestFlight
+    if: github.event_name == 'push' || inputs.ios
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверка секретов и ключ API
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID TEAM_ID ASC_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::Не задан секрет $v"; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          sed -i '' "s/TEAM_ID_PLACEHOLDER/$TEAM_ID/" ci/ExportOptions-iOS.plist
+          xcodebuild -version
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project AudioBooks.xcodeproj \
+            -scheme AudioBooks \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/AudioBooks-iOS.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*sign|ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
+
+      - name: Export и загрузка в TestFlight
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/AudioBooks-iOS.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions-iOS.plist \
+            -exportPath "$RUNNER_TEMP/export-ios" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Логи при ошибке
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS → Developer ID
+    if: github.event_name == 'push' || inputs.macos
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверка секретов и ключ API
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID TEAM_ID ASC_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::Не задан секрет $v"; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          sed -i '' "s/TEAM_ID_PLACEHOLDER/$TEAM_ID/" ci/ExportOptions-macOS.plist
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project AudioBooks.xcodeproj \
+            -scheme AudioBooks \
+            -destination 'generic/platform=macOS' \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/AudioBooks-macOS.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*sign|ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
+
+      - name: Export (Developer ID)
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/AudioBooks-macOS.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions-macOS.plist \
+            -exportPath "$RUNNER_TEMP/export-mac" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Нотаризация
+        run: |
+          cd "$RUNNER_TEMP/export-mac"
+          ditto -c -k --keepParent AudioBooks.app notarize.zip
+          xcrun notarytool submit notarize.zip \
+            --key "$KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
+            --wait --timeout 30m
+          xcrun stapler staple AudioBooks.app
+          spctl --assess --type execute -vv AudioBooks.app
+          rm notarize.zip
+          ditto -c -k --keepParent AudioBooks.app "$GITHUB_WORKSPACE/Audiobooks-macOS.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Audiobooks-macOS-signed
+          path: Audiobooks-macOS.zip
+
+      - name: Логи при ошибке
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
