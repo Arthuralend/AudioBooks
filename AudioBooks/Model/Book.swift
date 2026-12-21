@@ -1,7 +1,7 @@
 import Foundation
 
 /// Один аудиофайл книги. Путь хранится относительно корня библиотеки.
-struct Track: Codable, Hashable, Sendable {
+nonisolated struct Track: Codable, Hashable, Sendable {
     var relativePath: String
     var duration: Double
     /// Имя файла-копии в папке конвертированных (для Ogg Opus → CAF).
@@ -10,7 +10,7 @@ struct Track: Codable, Hashable, Sendable {
 
 /// Глава: либо отдельный файл, либо встроенная глава m4b/m4a.
 /// Время — глобальное, от начала книги.
-struct Chapter: Codable, Hashable, Identifiable, Sendable {
+nonisolated struct Chapter: Codable, Hashable, Identifiable, Sendable {
     var id: Int
     var title: String
     var start: Double
@@ -18,7 +18,7 @@ struct Chapter: Codable, Hashable, Identifiable, Sendable {
     var end: Double { start + duration }
 }
 
-struct Bookmark: Codable, Hashable, Identifiable, Sendable {
+nonisolated struct Bookmark: Codable, Hashable, Identifiable, Sendable {
     var id = UUID()
     var time: Double
     var note: String
@@ -26,7 +26,7 @@ struct Bookmark: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// Состояние прослушивания конкретной книги.
-struct BookProgress: Codable, Sendable {
+nonisolated struct BookProgress: Codable, Sendable {
     var position: Double = 0
     var lastPlayed: Date?
     var finished = false
@@ -34,7 +34,7 @@ struct BookProgress: Codable, Sendable {
     var bookmarks: [Bookmark] = []
 }
 
-struct Book: Codable, Hashable, Identifiable, Sendable {
+nonisolated struct Book: Codable, Hashable, Identifiable, Sendable {
     /// Относительный путь папки/файла книги внутри библиотеки.
     var id: String
     var title: String
@@ -89,12 +89,12 @@ struct Book: Codable, Hashable, Identifiable, Sendable {
     var displayAuthor: String { author ?? collection ?? "Неизвестный автор" }
 }
 
-enum BookStatus {
+nonisolated enum BookStatus {
     case new, listening, finished
 }
 
 extension Array {
-    subscript(safe index: Int) -> Element? {
+    nonisolated subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
     }
 }

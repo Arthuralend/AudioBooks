@@ -1,4 +1,4 @@
-name: Debug build (latest Xcode)
+name: Debug build (Xcode 26.3)
 
 on:
   push:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         dest: ["generic/platform=iOS", "generic/platform=macOS"]
-        variant: [default, swift6]
+        variant: [default, recommended]
     steps:
       - uses: actions/checkout@v4
       - name: Xcode 26.3
@@ -22,8 +22,9 @@ jobs:
       - name: Build (Debug, scheme)
         run: |
           EXTRA=""
-          if [ "${{ matrix.variant }}" = "swift6" ]; then
-            EXTRA="SWIFT_VERSION=6.0 SWIFT_DEFAULT_ACTOR_ISOLATION=MainActor SWIFT_APPROACHABLE_CONCURRENCY=YES SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY=YES"
+          if [ "${{ matrix.variant }}" = "recommended" ]; then
+            # Настройки, которые предлагает Xcode 26 («Update to recommended settings»)
+            EXTRA="SWIFT_DEFAULT_ACTOR_ISOLATION=MainActor SWIFT_APPROACHABLE_CONCURRENCY=YES SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY=YES"
           fi
           set -o pipefail
           xcodebuild -project AudioBooks.xcodeproj -scheme AudioBooks -configuration Debug \

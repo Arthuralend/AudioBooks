@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     name: ${{ matrix.name }}
-    runs-on: macos-15
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
@@ -19,6 +19,8 @@ jobs:
             sdk: macosx
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode 26.3
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
       - name: Xcode version
         run: xcodebuild -version
@@ -62,9 +64,11 @@ jobs:
 
   opus:
     name: Opus test
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode 26.3
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Инструменты
         run: brew install opus-tools
       - name: Тестовые файлы

@@ -7,18 +7,18 @@ import UniformTypeIdentifiers
 /// AVFoundation не открывает контейнер Ogg, но умеет декодировать сам кодек Opus.
 /// Поэтому пакеты Opus перекладываются из Ogg в контейнер CAF — без перекодирования
 /// (быстро и без потери качества). Получившийся .caf играет обычный AVPlayer.
-enum OggOpus {
+nonisolated enum OggOpus {
     static let extensions: Set<String> = ["opus", "ogg", "oga"]
     static let contentTypes: [UTType] = ["opus", "ogg", "oga"].compactMap { UTType(filenameExtension: $0) }
 
-    struct Tags: Sendable {
+    nonisolated struct Tags: Sendable {
         var title: String?
         var artist: String?
         var album: String?
         var picture: Data?
     }
 
-    enum RemuxError: Error {
+    nonisolated enum RemuxError: Error {
         case notOgg, notOpus, unsupportedChannels(Int), noAudio, audioFile(OSStatus)
     }
 

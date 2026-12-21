@@ -93,7 +93,7 @@ struct PlaceholderArtwork: View {
 }
 
 /// Пиктограмма звуковой волны (как на книге в иконке).
-struct WaveGlyph: Shape {
+nonisolated struct WaveGlyph: Shape {
     var bars: Int = 7
     func path(in rect: CGRect) -> Path {
         var p = Path()

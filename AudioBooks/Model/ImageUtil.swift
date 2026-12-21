@@ -3,7 +3,7 @@ import ImageIO
 import CoreGraphics
 import UniformTypeIdentifiers
 
-enum ImageUtil {
+nonisolated enum ImageUtil {
     /// Сохраняет уменьшенную копию картинки в JPEG.
     static func writeThumbnail(_ data: Data, to url: URL, maxPixel: Int = 900) -> Bool {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return false }

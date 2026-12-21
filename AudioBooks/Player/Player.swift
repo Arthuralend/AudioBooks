@@ -9,7 +9,7 @@ import AppKit
 #endif
 
 /// Выполняет код на главном потоке (колбэки AVFoundation / MediaPlayer).
-func runOnMain(_ work: @escaping @MainActor () -> Void) {
+nonisolated func runOnMain(_ work: @escaping @MainActor () -> Void) {
     if Thread.isMainThread {
         MainActor.assumeIsolated { work() }
     } else {

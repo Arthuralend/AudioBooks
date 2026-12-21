@@ -34,7 +34,7 @@
 
 ## Сборка
 
-Требуется **Xcode 16** или новее (iOS 17+, macOS 14+).
+Требуется **Xcode 26** или новее (iOS 17+, macOS 14+).
 
 1. Откройте `AudioBooks.xcodeproj`.
 2. В настройках таргета *AudioBooks › Signing & Capabilities* выберите свою команду (Team). При необходимости поменяйте Bundle Identifier (`com.arthuralend.audiobooks`).

@@ -8,7 +8,7 @@ import CryptoKit
 /// * папка, в которой лежат аудиофайлы — одна книга (вложенные папки CD1/CD2/«Часть 1» входят в неё);
 /// * папка без аудио, но с подпапками — группа (автор/серия), каждая подпапка — отдельная книга;
 /// * отдельный файл (.m4b, .mp3 …) — книга; главы берутся из метаданных файла.
-struct LibraryScanner: Sendable {
+nonisolated struct LibraryScanner: Sendable {
     let root: URL
     let coversURL: URL
     let convertedURL: URL
@@ -18,12 +18,12 @@ struct LibraryScanner: Sendable {
     static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "webp"]
     private static let ignoredRootFolders: Set<String> = ["Inbox", ".Trash", "tmp"]
 
-    private struct FileEntry: Sendable {
+    nonisolated private struct FileEntry: Sendable {
         let url: URL
         let rel: String
     }
 
-    private struct Candidate: Sendable {
+    nonisolated private struct Candidate: Sendable {
         let id: String
         let url: URL
         let files: [FileEntry]
@@ -33,7 +33,8 @@ struct LibraryScanner: Sendable {
 
     // MARK: - Public
 
-    func scan(cached: [String: Book]) async -> [Book] {
+    /// Всегда выполняется в фоне, а не на главном потоке.
+    @concurrent func scan(cached: [String: Book]) async -> [Book] {
         let fm = FileManager.default
         try? fm.createDirectory(at: coversURL, withIntermediateDirectories: true)
         try? fm.createDirectory(at: convertedURL, withIntermediateDirectories: true)
@@ -150,7 +151,7 @@ struct LibraryScanner: Sendable {
 
     // MARK: - Metadata
 
-    private struct FileInfo {
+    nonisolated private struct FileInfo {
         let entry: FileEntry
         let duration: Double
         let metaTitle: String?
