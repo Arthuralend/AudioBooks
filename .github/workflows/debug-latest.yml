@@ -6,26 +6,28 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.runner }} / ${{ matrix.sdk }}
-    runs-on: ${{ matrix.runner }}
+    name: ${{ matrix.variant }} / ${{ matrix.dest }}
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-latest]
-        sdk: [iphoneos, macosx]
+        dest: ["generic/platform=iOS", "generic/platform=macOS"]
+        variant: [default, swift6]
     steps:
       - uses: actions/checkout@v4
-      - name: Самый новый Xcode
+      - name: Xcode 26.3
         run: |
-          ls -d /Applications/Xcode*.app
-          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
-          sudo xcode-select -s "$XC"
+          sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
-      - name: Build (Debug)
+      - name: Build (Debug, scheme)
         run: |
+          EXTRA=""
+          if [ "${{ matrix.variant }}" = "swift6" ]; then
+            EXTRA="SWIFT_VERSION=6.0 SWIFT_DEFAULT_ACTOR_ISOLATION=MainActor SWIFT_APPROACHABLE_CONCURRENCY=YES SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY=YES"
+          fi
           set -o pipefail
-          xcodebuild -project AudioBooks.xcodeproj -target AudioBooks -sdk ${{ matrix.sdk }} \
-            -configuration Debug SYMROOT="$PWD/build" \
-            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+          xcodebuild -project AudioBooks.xcodeproj -scheme AudioBooks -configuration Debug \
+            -destination "${{ matrix.dest }}" -derivedDataPath dd \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO $EXTRA \
             build 2>&1 | tee build.log | grep -E "error:|BUILD" || true
           grep -q "BUILD SUCCEEDED" build.log
