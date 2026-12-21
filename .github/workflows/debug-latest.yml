@@ -1,0 +1,31 @@
+name: Debug build (latest Xcode)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.runner }} / ${{ matrix.sdk }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-latest]
+        sdk: [iphoneos, macosx]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Самый новый Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - name: Build (Debug)
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioBooks.xcodeproj -target AudioBooks -sdk ${{ matrix.sdk }} \
+            -configuration Debug SYMROOT="$PWD/build" \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log | grep -E "error:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
