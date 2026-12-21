@@ -19,6 +19,8 @@ final class Library {
     let rootURL: URL
     let supportURL: URL
     var coversURL: URL { supportURL.appendingPathComponent("Covers", isDirectory: true) }
+    /// Переупакованные из Ogg файлы Opus (.caf). Не попадают в резервную копию iCloud.
+    var convertedURL: URL { supportURL.appendingPathComponent("Converted", isDirectory: true) }
 
     private var booksFile: URL { supportURL.appendingPathComponent("library.json") }
     private var progressFile: URL { supportURL.appendingPathComponent("progress.json") }
@@ -37,6 +39,11 @@ final class Library {
         try? fm.createDirectory(at: rootURL, withIntermediateDirectories: true)
         try? fm.createDirectory(at: supportURL, withIntermediateDirectories: true)
         try? fm.createDirectory(at: coversURL, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: convertedURL, withIntermediateDirectories: true)
+        var noBackup = URLResourceValues()
+        noBackup.isExcludedFromBackup = true
+        var converted = convertedURL
+        try? converted.setResourceValues(noBackup)
         loadState()
     }
 
@@ -44,7 +51,10 @@ final class Library {
 
     func book(id: String) -> Book? { books.first { $0.id == id } }
 
-    func fileURL(_ track: Track) -> URL { rootURL.appendingPathComponent(track.relativePath) }
+    func fileURL(_ track: Track) -> URL {
+        if let cached = track.cachedFile { return convertedURL.appendingPathComponent(cached) }
+        return rootURL.appendingPathComponent(track.relativePath)
+    }
 
     func bookURL(_ book: Book) -> URL { rootURL.appendingPathComponent(book.id) }
 
@@ -84,7 +94,7 @@ final class Library {
         repeat {
             rescanRequested = false
             let cached = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            let scanner = LibraryScanner(root: rootURL, coversURL: coversURL)
+            let scanner = LibraryScanner(root: rootURL, coversURL: coversURL, convertedURL: convertedURL)
             let result = await scanner.scan(cached: cached)
             books = result
             saveBooks()

@@ -59,3 +59,32 @@ jobs:
             Audiobooks-unsigned.ipa
             Audiobooks-macOS.zip
           if-no-files-found: ignore
+
+  opus:
+    name: Opus test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Инструменты
+        run: brew install opus-tools
+      - name: Тестовые файлы
+        run: |
+          python3 - <<'PY'
+          import math, struct, wave
+          for name, ch, secs in [("stereo", 2, 12.0), ("mono", 1, 7.5)]:
+              w = wave.open(f"{name}.wav", "wb"); w.setnchannels(ch); w.setsampwidth(2); w.setframerate(44100)
+              n = int(44100 * secs)
+              w.writeframes(b"".join(struct.pack("<" + "h" * ch, *([int(8000 * math.sin(2 * math.pi * 440 * i / 44100))] * ch)) for i in range(n)))
+              w.close()
+          PY
+          opusenc --title "Глава 1" --artist "Автор" stereo.wav stereo.opus
+          opusenc --framesize 60 mono.wav mono60.opus
+          opusenc --bitrate 24 --framesize 10 mono.wav mono10.opus
+      - name: Сборка теста
+        run: swiftc -O AudioBooks/Model/OggOpus.swift ci/OpusTest/main.swift -o opustest
+      - name: Проверка
+        run: |
+          ./opustest stereo.opus stereo.caf 12.0
+          ./opustest mono60.opus mono60.caf 7.5
+          ./opustest mono10.opus mono10.caf 7.5
+

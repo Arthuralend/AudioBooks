@@ -79,19 +79,19 @@ struct ChaptersBookmarksView: View {
                                 if current {
                                     Image(systemName: "waveform")
                                         .font(.footnote.weight(.bold))
-                                        .foregroundStyle(Theme.redBright)
+                                        .foregroundStyle(Theme.accent)
                                         .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
                                 } else {
                                     Text("\(chapter.id + 1)")
                                         .font(.footnote.monospacedDigit().weight(.semibold))
-                                        .foregroundStyle(done ? Theme.creamDim.opacity(0.5) : Theme.creamDim)
+                                        .foregroundStyle(done ? Theme.textSecondary.opacity(0.5) : Theme.textSecondary)
                                 }
                             }
                             .frame(width: 30)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(chapter.title)
                                     .font(.body.weight(current ? .semibold : .regular))
-                                    .foregroundStyle(current ? Theme.cream : (done ? Theme.creamDim.opacity(0.6) : Theme.cream))
+                                    .foregroundStyle(current ? Theme.text : (done ? Theme.textSecondary.opacity(0.6) : Theme.text))
                                     .lineLimit(2)
                                 if current {
                                     ProgressLine(value: (player.position - chapter.start) / max(1, chapter.duration), height: 3)
@@ -100,12 +100,12 @@ struct ChaptersBookmarksView: View {
                             Spacer()
                             Text(Fmt.clock(chapter.duration))
                                 .font(.caption.monospacedDigit())
-                                .foregroundStyle(Theme.creamDim)
+                                .foregroundStyle(Theme.textSecondary)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(current ? Theme.red.opacity(0.14) : Color.clear)
+                    .listRowBackground(current ? Theme.accent.opacity(0.14) : Color.clear)
                     .id(chapter.id)
                 }
             }
@@ -138,14 +138,14 @@ struct ChaptersBookmarksView: View {
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: "bookmark.fill")
-                                .foregroundStyle(Theme.red)
+                                .foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(bm.note.isEmpty ? (book.chapter(at: bm.time)?.title ?? "Закладка") : bm.note)
-                                    .foregroundStyle(Theme.cream)
+                                    .foregroundStyle(Theme.text)
                                     .lineLimit(2)
                                 Text("\(Fmt.clock(bm.time)) · \(bm.created.formatted(date: .abbreviated, time: .shortened))")
                                     .font(.caption.monospacedDigit())
-                                    .foregroundStyle(Theme.creamDim)
+                                    .foregroundStyle(Theme.textSecondary)
                             }
                             Spacer()
                         }
@@ -188,17 +188,17 @@ struct SpeedSheet: View {
     var body: some View {
         VStack(spacing: 22) {
             HStack {
-                Text("Скорость").font(.headline).foregroundStyle(Theme.cream)
+                Text("Скорость").font(.headline).foregroundStyle(Theme.text)
                 Spacer()
                 Button("Готово") { dismiss() }
                     .font(.headline)
-                    .foregroundStyle(Theme.redBright)
+                    .foregroundStyle(Theme.accent)
                     .buttonStyle(.plain)
             }
 
             Text(Fmt.rate(player.rate))
                 .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(Theme.cream)
+                .foregroundStyle(Theme.text)
                 .contentTransition(.numericText(value: player.rate))
                 .animation(.snappy, value: player.rate)
 
@@ -209,7 +209,7 @@ struct SpeedSheet: View {
                     in: 0.5...3.0,
                     step: 0.05
                 )
-                .tint(Theme.red)
+                .tint(Theme.accent)
                 stepButton("plus") { player.setRate(player.rate + 0.05) }
             }
 
@@ -226,7 +226,7 @@ struct SpeedSheet: View {
                 let left = max(0, book.duration - player.position) / max(0.1, player.rate)
                 Text("При этой скорости книга закончится через \(Fmt.long(left))")
                     .font(.footnote)
-                    .foregroundStyle(Theme.creamDim)
+                    .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
             }
             Spacer(minLength: 0)

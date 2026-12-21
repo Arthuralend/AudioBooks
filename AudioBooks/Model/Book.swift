@@ -4,6 +4,8 @@ import Foundation
 struct Track: Codable, Hashable, Sendable {
     var relativePath: String
     var duration: Double
+    /// Имя файла-копии в папке конвертированных (для Ogg Opus → CAF).
+    var cachedFile: String?
 }
 
 /// Глава: либо отдельный файл, либо встроенная глава m4b/m4a.

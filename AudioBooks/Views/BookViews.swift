@@ -32,37 +32,37 @@ struct BookGridCell: View {
                         } else if status == .finished {
                             Image(systemName: "checkmark")
                                 .font(.caption.weight(.heavy))
-                                .foregroundStyle(Theme.ink)
+                                .foregroundStyle(Theme.background)
                                 .padding(7)
-                                .background(Theme.cream, in: Circle())
+                                .background(Theme.text, in: Circle())
                                 .padding(8)
                         } else if status == .new {
                             Text("НОВАЯ")
                                 .font(.system(size: 9, weight: .heavy))
                                 .tracking(0.8)
-                                .foregroundStyle(Theme.cream)
+                                .foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 4)
-                                .background(Theme.red, in: Capsule())
+                                .background(Theme.accent, in: Capsule())
                                 .padding(8)
                         }
                     }
-                    .shadow(color: .black.opacity(0.45), radius: hovering ? 16 : 10, y: hovering ? 10 : 6)
+                    .shadow(color: Theme.shadow, radius: hovering ? 14 : 8, y: hovering ? 8 : 4)
                     .scaleEffect(hovering ? 1.03 : 1)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(book.title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.cream)
+                        .foregroundStyle(Theme.text)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text(book.displayAuthor)
                         .font(.caption)
-                        .foregroundStyle(Theme.creamDim)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                     Text(subtitle(status))
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(status == .listening ? Theme.redBright : Theme.creamDim.opacity(0.8))
+                        .foregroundStyle(status == .listening ? Theme.accent : Theme.textSecondary.opacity(0.8))
                         .lineLimit(1)
                 }
             }
@@ -101,15 +101,15 @@ struct BookListRow: View {
             HStack(spacing: 14) {
                 CoverView(book: book, cornerRadius: 10)
                     .frame(width: 64, height: 64)
-                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                    .shadow(color: Theme.shadow, radius: 4, y: 2)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(book.title)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.cream)
+                        .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Text(book.displayAuthor)
                         .font(.subheadline)
-                        .foregroundStyle(Theme.creamDim)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                     HStack(spacing: 8) {
                         if status == .listening {
@@ -120,14 +120,14 @@ struct BookListRow: View {
                              ? "\(Fmt.long(book.duration)) · \(book.chapters.count) гл."
                              : "Осталось \(Fmt.long(library.remaining(for: book)))")
                             .font(.caption)
-                            .foregroundStyle(Theme.creamDim.opacity(0.85))
+                            .foregroundStyle(Theme.textSecondary.opacity(0.85))
                     }
                 }
                 Spacer(minLength: 8)
                 if isCurrent {
                     NowPlayingBadge(isPlaying: player.isPlaying)
                 } else if status == .finished {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.cream)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.text)
                 }
             }
             .padding(10)
@@ -206,25 +206,24 @@ struct ContinueListeningCard: View {
         HStack(spacing: 18) {
             CoverView(book: book, cornerRadius: 14)
                 .frame(width: 118, height: 118)
-                .shadow(color: .black.opacity(0.5), radius: 14, y: 8)
+                .shadow(color: Theme.shadow, radius: 10, y: 5)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("ПРОДОЛЖИТЬ")
-                    .font(.caption2.weight(.heavy))
-                    .tracking(1.2)
-                    .foregroundStyle(Theme.redBright)
+                Text("Продолжить")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
                 Text(book.title)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Theme.cream)
+                    .font(Theme.serif(.title3, weight: .semibold))
+                    .foregroundStyle(Theme.text)
                     .lineLimit(2)
                 Text(book.displayAuthor)
                     .font(.subheadline)
-                    .foregroundStyle(Theme.creamDim)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                 if let chapter, book.chapters.count > 1 {
                     Text(chapter.title)
                         .font(.caption)
-                        .foregroundStyle(Theme.creamDim.opacity(0.8))
+                        .foregroundStyle(Theme.textSecondary.opacity(0.8))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -232,7 +231,7 @@ struct ContinueListeningCard: View {
                     ProgressLine(value: fraction, height: 4)
                     Text("\(Int(fraction * 100))%")
                         .font(.caption.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(Theme.creamDim)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
 
@@ -241,11 +240,10 @@ struct ContinueListeningCard: View {
             } label: {
                 Image(systemName: isCurrent && player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.cream)
+                    .foregroundStyle(Theme.onAccent)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 56, height: 56)
-                    .background(Theme.redGradient, in: Circle())
-                    .shadow(color: Theme.red.opacity(0.5), radius: 12, y: 4)
+                    .background(Theme.accent, in: Circle())
             }
             .buttonStyle(TransportButtonStyle())
         }
@@ -253,11 +251,10 @@ struct ContinueListeningCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             ZStack {
+                Theme.surface
                 ArtworkImage(book: book)
-                    .blur(radius: 40)
-                    .opacity(0.45)
-                LinearGradient(colors: [Theme.surface.opacity(0.7), Theme.ink.opacity(0.9)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .blur(radius: 50)
+                    .opacity(0.18)
             }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }

@@ -26,7 +26,7 @@ struct PlayerView: View {
                     Spacer(minLength: 8)
                     CoverView(book: book, cornerRadius: 22)
                         .frame(width: max(120, coverSize), height: max(120, coverSize))
-                        .shadow(color: .black.opacity(0.6), radius: 30, y: 18)
+                        .shadow(color: Theme.shadow, radius: 24, y: 12)
                         .scaleEffect(player.isPlaying ? 1 : 0.92)
                         .animation(.spring(response: 0.5, dampingFraction: 0.7), value: player.isPlaying)
                     Spacer(minLength: 12)
@@ -51,7 +51,7 @@ struct PlayerView: View {
                     #if os(macOS)
                     .frame(minWidth: 440, idealWidth: 480, minHeight: 520, idealHeight: 620)
                     #else
-                    .presentationBackground(Theme.ink)
+                    .presentationBackground(Theme.background)
                     .presentationDragIndicator(.visible)
                     #endif
             }
@@ -79,14 +79,13 @@ struct PlayerView: View {
             }
             Spacer()
             VStack(spacing: 2) {
-                Text("СЕЙЧАС ИГРАЕТ")
-                    .font(.caption2.weight(.heavy))
-                    .tracking(1.2)
-                    .foregroundStyle(Theme.creamDim)
+                Text("Сейчас играет")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
                 if let collection = book.collection {
                     Text(collection)
                         .font(.caption)
-                        .foregroundStyle(Theme.creamDim.opacity(0.8))
+                        .foregroundStyle(Theme.textSecondary.opacity(0.8))
                         .lineLimit(1)
                 }
             }
@@ -109,7 +108,7 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Theme.cream)
+                    .foregroundStyle(Theme.text)
                     .frame(width: 40, height: 40)
                     .background(Theme.surfaceHigh.opacity(0.7), in: Circle())
             }
@@ -123,14 +122,14 @@ struct PlayerView: View {
     private func titles(_ book: Book) -> some View {
         VStack(spacing: 6) {
             Text(book.title)
-                .font(.system(.title2, design: .serif).weight(.bold))
-                .foregroundStyle(Theme.cream)
+                .font(Theme.serif(.title2, weight: .semibold))
+                .foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
             Text(book.displayAuthor)
                 .font(.subheadline)
-                .foregroundStyle(Theme.creamDim)
+                .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
             if player.hasChapters, let chapter = player.currentChapter {
                 Button { sheet = .chapters } label: {
@@ -138,10 +137,10 @@ struct PlayerView: View {
                         Image(systemName: "list.bullet").font(.caption.weight(.bold))
                         Text(chapter.title).lineLimit(1)
                         Text("· \(player.currentChapterIndex + 1)/\(book.chapters.count)")
-                            .foregroundStyle(Theme.creamDim)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.cream)
+                    .foregroundStyle(Theme.text)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(Theme.surfaceHigh.opacity(0.75), in: Capsule())
@@ -172,16 +171,16 @@ struct PlayerView: View {
                 Spacer()
                 if scrubValue == nil {
                     Text(remainingSummary(book))
-                        .foregroundStyle(Theme.creamDim.opacity(0.9))
+                        .foregroundStyle(Theme.textSecondary.opacity(0.9))
                 } else {
                     Text(Fmt.clock(shownTime))
-                        .foregroundStyle(Theme.redBright)
+                        .foregroundStyle(Theme.accent)
                 }
                 Spacer()
                 Text("-" + Fmt.clock(range.upperBound - shownTime))
             }
             .font(.caption.monospacedDigit().weight(.medium))
-            .foregroundStyle(Theme.creamDim)
+            .foregroundStyle(Theme.textSecondary)
         }
     }
 
@@ -206,15 +205,13 @@ struct PlayerView: View {
             Button { player.toggle() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 32, weight: .bold))
-                    .foregroundStyle(Theme.cream)
+                    .foregroundStyle(Theme.onAccent)
                     .contentTransition(.symbolEffect(.replace))
                     .offset(x: player.isPlaying ? 0 : 2)
                     .frame(width: 80, height: 80)
                     .background {
                         Circle()
-                            .fill(Theme.redGradient)
-                            .overlay(Circle().strokeBorder(Theme.cream.opacity(0.25), lineWidth: 1))
-                            .shadow(color: Theme.red.opacity(0.55), radius: 18, y: 6)
+                            .fill(Theme.accent)
                     }
             }
             .buttonStyle(TransportButtonStyle())
@@ -292,14 +289,14 @@ struct PlayerBackground: View {
     let book: Book
     var body: some View {
         ZStack {
-            Theme.ink
+            Theme.background
             ArtworkImage(book: book)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .blur(radius: 80)
-                .opacity(0.55)
+                .blur(radius: 90)
+                .opacity(0.22)
                 .clipped()
             LinearGradient(
-                colors: [Theme.ink.opacity(0.25), Theme.ink.opacity(0.75), Theme.ink.opacity(0.97)],
+                colors: [Theme.background.opacity(0.2), Theme.background.opacity(0.85), Theme.background],
                 startPoint: .top, endPoint: .bottom
             )
         }
@@ -337,11 +334,11 @@ struct SleepTimerMenu: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(player.isSleepTimerActive ? Theme.ink : Theme.cream)
+            .foregroundStyle(player.isSleepTimerActive ? Theme.background : Theme.text)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(
-                Capsule().fill(player.isSleepTimerActive ? AnyShapeStyle(Theme.creamGradient) : AnyShapeStyle(Theme.surfaceHigh))
+                Capsule().fill(player.isSleepTimerActive ? AnyShapeStyle(Theme.text) : AnyShapeStyle(Theme.surfaceHigh))
             )
             .overlay(Capsule().strokeBorder(Theme.hairline))
         }

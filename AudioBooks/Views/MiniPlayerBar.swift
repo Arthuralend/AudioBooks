@@ -11,16 +11,15 @@ struct MiniPlayerBar: View {
             HStack(spacing: 12) {
                 CoverView(book: book, cornerRadius: 9)
                     .frame(width: 48, height: 48)
-                    .shadow(color: .black.opacity(0.4), radius: 5, y: 2)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(book.title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.cream)
+                        .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Text(player.hasChapters ? (player.currentChapter?.title ?? "") : book.displayAuthor)
                         .font(.caption)
-                        .foregroundStyle(Theme.creamDim)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -36,8 +35,9 @@ struct MiniPlayerBar: View {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 18, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(Theme.onAccent)
                         .frame(width: 44, height: 44)
-                        .background(Theme.redGradient, in: Circle())
+                        .background(Theme.accent, in: Circle())
                 }
                 .buttonStyle(TransportButtonStyle())
 
@@ -53,10 +53,10 @@ struct MiniPlayerBar: View {
             .padding(.vertical, 8)
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                    .fill(.regularMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(Theme.surface.opacity(0.55))
+                            .fill(Theme.surface.opacity(0.7))
                     )
             }
             .overlay(alignment: .bottom) {
@@ -65,7 +65,7 @@ struct MiniPlayerBar: View {
                     .offset(y: -1)
             }
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.hairline))
-            .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+            .shadow(color: Theme.shadow, radius: 16, y: 6)
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .onTapGesture { player.isExpanded = true }
             .gesture(

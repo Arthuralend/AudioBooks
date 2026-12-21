@@ -37,7 +37,7 @@ struct CoverView: View {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
+                    .strokeBorder(Theme.hairline, lineWidth: 0.75)
             }
     }
 }
@@ -46,12 +46,13 @@ struct CoverView: View {
 struct PlaceholderArtwork: View {
     let book: Book
 
+    // Приглушённые «бумажные» тона: терракота, шалфей, сланец, охра, слива.
     private static let palettes: [[Color]] = [
-        [Color(red: 0.55, green: 0.09, blue: 0.07), Color(red: 0.20, green: 0.03, blue: 0.03)],
-        [Color(red: 0.30, green: 0.24, blue: 0.18), Color(red: 0.10, green: 0.08, blue: 0.07)],
-        [Color(red: 0.16, green: 0.20, blue: 0.27), Color(red: 0.06, green: 0.07, blue: 0.10)],
-        [Color(red: 0.22, green: 0.26, blue: 0.19), Color(red: 0.07, green: 0.09, blue: 0.06)],
-        [Color(red: 0.36, green: 0.16, blue: 0.24), Color(red: 0.11, green: 0.05, blue: 0.08)],
+        [Color(hex: 0xD97757), Color(hex: 0xB85A3C)],
+        [Color(hex: 0x7D8B6A), Color(hex: 0x5E6B4E)],
+        [Color(hex: 0x6A7B8C), Color(hex: 0x4C5A69)],
+        [Color(hex: 0xC4A77D), Color(hex: 0xA08559)],
+        [Color(hex: 0x8C6A7B), Color(hex: 0x6B4C5C)],
     ]
 
     var body: some View {
@@ -65,22 +66,22 @@ struct PlaceholderArtwork: View {
                     .fill(Color.black.opacity(0.25))
                     .frame(width: w * 0.06)
                 Rectangle()
-                    .fill(Theme.cream.opacity(0.18))
+                    .fill(Theme.onAccent.opacity(0.25))
                     .frame(width: 1)
                     .offset(x: w * 0.06)
                 VStack(alignment: .leading, spacing: w * 0.03) {
                     WaveGlyph(bars: 7)
-                        .fill(Theme.cream.opacity(0.9))
+                        .fill(Theme.onAccent.opacity(0.9))
                         .frame(width: w * 0.32, height: w * 0.16)
                     Spacer(minLength: 0)
                     Text(book.title)
-                        .font(.system(size: max(9, w * 0.105), weight: .bold, design: .serif))
-                        .foregroundStyle(Theme.cream)
+                        .font(.system(size: max(9, w * 0.105), weight: .medium, design: .serif))
+                        .foregroundStyle(Theme.onAccent)
                         .lineLimit(4)
                         .minimumScaleFactor(0.5)
                     Text(book.displayAuthor)
                         .font(.system(size: max(7, w * 0.065), weight: .medium))
-                        .foregroundStyle(Theme.cream.opacity(0.65))
+                        .foregroundStyle(Theme.onAccent.opacity(0.75))
                         .lineLimit(1)
                 }
                 .padding(.leading, w * 0.14)
@@ -116,14 +117,14 @@ struct WaveGlyph: Shape {
 struct ProgressLine: View {
     var value: Double
     var height: CGFloat = 4
-    var track: Color = Color.white.opacity(0.14)
+    var track: Color = Theme.track
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(track)
                 Capsule()
-                    .fill(Theme.redGradient)
+                    .fill(Theme.accent)
                     .frame(width: max(value > 0 ? height : 0, geo.size.width * min(1, max(0, value))))
             }
         }
@@ -154,13 +155,13 @@ struct WaveformScrubber: View {
                     let h = max(4, size.height * amplitude(i, count: count))
                     let rect = CGRect(x: x, y: (size.height - h) / 2, width: barW, height: h)
                     let played = Double((x + barW / 2) / size.width) <= shown
-                    let color = played ? Theme.red : Theme.cream.opacity(0.22)
+                    let color = played ? Theme.accent : Theme.track
                     ctx.fill(Path(roundedRect: rect, cornerRadius: barW / 2), with: .color(color))
                 }
                 // бегунок
                 let px = CGFloat(shown) * size.width
                 let knob = CGRect(x: px - 1.5, y: 0, width: 3, height: size.height)
-                ctx.fill(Path(roundedRect: knob, cornerRadius: 1.5), with: .color(Theme.cream))
+                ctx.fill(Path(roundedRect: knob, cornerRadius: 1.5), with: .color(Theme.text))
             }
             .contentShape(Rectangle())
             .gesture(
@@ -203,11 +204,10 @@ struct NowPlayingBadge: View {
     var body: some View {
         Image(systemName: "waveform")
             .font(.caption.weight(.bold))
-            .foregroundStyle(Theme.cream)
+            .foregroundStyle(Theme.onAccent)
             .symbolEffect(.variableColor.iterative, isActive: isPlaying)
             .padding(7)
-            .background(Theme.red, in: Circle())
-            .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+            .background(Theme.accent, in: Circle())
     }
 }
 
@@ -217,8 +217,8 @@ struct NowPlayingBadge: View {
 struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = UIColor(Theme.cream)
-        view.activeTintColor = UIColor(Theme.red)
+        view.tintColor = UIColor(Theme.text)
+        view.activeTintColor = UIColor(Theme.accent)
         view.prioritizesVideoDevices = false
         return view
     }
@@ -230,8 +230,8 @@ struct RoutePicker: NSViewRepresentable {
     func makeNSView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
         view.isRoutePickerButtonBordered = false
-        view.setRoutePickerButtonColor(NSColor(Theme.cream), for: .normal)
-        view.setRoutePickerButtonColor(NSColor(Theme.red), for: .active)
+        view.setRoutePickerButtonColor(NSColor(Theme.text), for: .normal)
+        view.setRoutePickerButtonColor(NSColor(Theme.accent), for: .active)
         view.player = player
         return view
     }

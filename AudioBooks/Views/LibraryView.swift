@@ -104,24 +104,24 @@ struct LibraryView: View {
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Theme.red, style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
-                    .background(Theme.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
+                    .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay {
                         Label("Отпустите, чтобы добавить", systemImage: "square.and.arrow.down")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(Theme.cream)
+                            .foregroundStyle(Theme.text)
                     }
                     .padding(12)
                     .allowsHitTesting(false)
             }
         }
-        .onDrop(of: [.fileURL, .folder, .audio], isTargeted: $isDropTargeted) { providers in
+        .onDrop(of: [.fileURL, .folder, .audio] + OggOpus.contentTypes, isTargeted: $isDropTargeted) { providers in
             DropImporter.handle(providers, library: library)
             return true
         }
         .fileImporter(
             isPresented: $library.isImporterPresented,
-            allowedContentTypes: [.folder, .audio],
+            allowedContentTypes: [.folder, .audio] + OggOpus.contentTypes,
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result { library.importItems(urls) }
@@ -130,7 +130,7 @@ struct LibraryView: View {
             NavigationStack { SettingsView() }
                 .environment(library)
                 .environment(player)
-                .presentationBackground(Theme.ink)
+                .presentationBackground(Theme.background)
         }
         .confirmationDialog(
             "Удалить «\(bookToDelete?.title ?? "")»?",
@@ -240,8 +240,8 @@ struct LibraryView: View {
     private var statusBanner: some View {
         if let message = library.importMessage ?? (library.isScanning && library.books.isEmpty ? "Поиск книг…" : nil) {
             HStack(spacing: 10) {
-                ProgressView().controlSize(.small).tint(Theme.cream)
-                Text(message).font(.subheadline.weight(.medium)).foregroundStyle(Theme.cream)
+                ProgressView().controlSize(.small).tint(Theme.text)
+                Text(message).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -274,12 +274,12 @@ struct FilterBar: View {
                                 .opacity(0.6)
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(filter == f ? Theme.ink : Theme.cream)
+                        .foregroundStyle(filter == f ? Theme.background : Theme.text)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background {
                             if filter == f {
-                                Capsule().fill(Theme.creamGradient).matchedGeometryEffect(id: "chip", in: ns)
+                                Capsule().fill(Theme.text).matchedGeometryEffect(id: "chip", in: ns)
                             } else {
                                 Capsule().fill(Theme.surfaceHigh)
                             }
@@ -300,22 +300,22 @@ struct EmptyLibraryView: View {
     var body: some View {
         VStack(spacing: 18) {
             ZStack {
-                Circle().fill(Theme.red.opacity(0.15)).frame(width: 150, height: 150)
+                Circle().fill(Theme.accent.opacity(0.12)).frame(width: 150, height: 150)
                 Image(systemName: "headphones")
                     .font(.system(size: 64, weight: .light))
-                    .foregroundStyle(Theme.creamGradient)
+                    .foregroundStyle(Theme.text)
                 WaveGlyph(bars: 5)
-                    .fill(Theme.red)
+                    .fill(Theme.accent)
                     .frame(width: 44, height: 22)
                     .offset(y: 10)
             }
             Text("Добавьте первую книгу")
-                .font(.title2.bold())
-                .foregroundStyle(Theme.cream)
+                .font(Theme.serif(.title, weight: .medium))
+                .foregroundStyle(Theme.text)
             Text(instructions)
                 .font(.callout)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(Theme.creamDim)
+                .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: 460)
             Button {
                 library.isImporterPresented = true
@@ -324,14 +324,14 @@ struct EmptyLibraryView: View {
                     .font(.headline)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)
-                    .background(Theme.redGradient, in: Capsule())
-                    .foregroundStyle(Theme.cream)
+                    .background(Theme.accent, in: Capsule())
+                    .foregroundStyle(Theme.onAccent)
             }
             .buttonStyle(.plain)
             #if os(macOS)
             Button("Открыть папку библиотеки в Finder") { library.revealInFinder() }
                 .buttonStyle(.link)
-                .foregroundStyle(Theme.creamDim)
+                .foregroundStyle(Theme.textSecondary)
             #endif
         }
         .frame(maxWidth: .infinity)
@@ -360,7 +360,8 @@ enum DropImporter {
                 }
             } else {
                 // iPad: перетаскивание из «Файлов» — копируем во временную папку, пока файл доступен.
-                let type = provider.hasItemConformingToTypeIdentifier(UTType.folder.identifier) ? UTType.folder : UTType.audio
+                let type = provider.hasItemConformingToTypeIdentifier(UTType.folder.identifier) ? UTType.folder
+                    : (OggOpus.contentTypes.first { provider.hasItemConformingToTypeIdentifier($0.identifier) } ?? UTType.audio)
                 provider.loadInPlaceFileRepresentation(forTypeIdentifier: type.identifier) { url, _, _ in
                     guard let url else { return }
                     let scoped = url.startAccessingSecurityScopedResource()

@@ -10,9 +10,19 @@ struct SettingsView: View {
     @AppStorage(Prefs.smartRewind) private var smartRewind = true
     @AppStorage(Prefs.perBookSpeed) private var perBookSpeed = true
     @AppStorage(Prefs.chapterNowPlaying) private var chapterNowPlaying = true
+    @AppStorage(Prefs.appearance) private var appearance: AppearanceMode = .system
 
     var body: some View {
         Form {
+            Section {
+                Picker("Тема", selection: $appearance) {
+                    ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Label("Оформление", systemImage: "circle.lefthalf.filled")
+            }
+
             Section {
                 Picker("Назад", selection: $skipBack) {
                     ForEach(Prefs.skipOptions, id: \.self) { Text("\(Int($0)) сек").tag($0) }
@@ -69,7 +79,7 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Версия", value: appVersion)
-                LabeledContent("Форматы", value: "MP3, M4B, M4A, AAC, FLAC, WAV, AIFF")
+                LabeledContent("Форматы", value: "MP3, M4B, M4A, AAC, FLAC, Opus, WAV, AIFF")
             } header: {
                 Label("О программе", systemImage: "info.circle")
             }

@@ -41,7 +41,7 @@ struct RootView: View {
                     .frame(minWidth: 440, idealWidth: 480, minHeight: 680, idealHeight: 760)
                     #else
                     .presentationDragIndicator(.visible)
-                    .presentationBackground(Theme.ink)
+                    .presentationBackground(Theme.background)
                     #endif
             }
         }
@@ -82,12 +82,12 @@ struct ToastView: View {
             if let text = player.toast {
                 Label(text, systemImage: "checkmark.circle.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.cream)
+                    .foregroundStyle(Theme.text)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.hairline))
-                    .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+                    .shadow(color: Theme.shadow, radius: 10, y: 4)
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }

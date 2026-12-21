@@ -12,6 +12,7 @@ enum Prefs {
     static let lastBookID = "lastBookID"
     static let libraryLayout = "libraryLayout"
     static let librarySort = "librarySort"
+    static let appearance = "appearance"
 
     static let skipOptions: [Double] = [5, 10, 15, 30, 45, 60]
     static let speedPresets: [Double] = [0.75, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]

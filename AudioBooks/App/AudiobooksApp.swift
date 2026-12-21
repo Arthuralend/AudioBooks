@@ -4,8 +4,10 @@ import SwiftUI
 struct AudiobooksApp: App {
     @State private var library: Library
     @State private var player: Player
+    @AppStorage(Prefs.appearance) private var appearance: AppearanceMode = .system
 
     init() {
+        NavigationAppearance.apply()
         let library = Library()
         _library = State(initialValue: library)
         _player = State(initialValue: Player(library: library))
@@ -16,8 +18,8 @@ struct AudiobooksApp: App {
             RootView()
                 .environment(library)
                 .environment(player)
-                .preferredColorScheme(.dark)
-                .tint(Theme.red)
+                .preferredColorScheme(appearance.colorScheme)
+                .tint(Theme.accent)
                 .onOpenURL { url in library.importItems([url]) }
                 .task {
                     player.restoreLastSession()
@@ -38,8 +40,8 @@ struct AudiobooksApp: App {
             SettingsView()
                 .environment(library)
                 .environment(player)
-                .preferredColorScheme(.dark)
-                .tint(Theme.red)
+                .preferredColorScheme(appearance.colorScheme)
+                .tint(Theme.accent)
                 .frame(width: 520, height: 560)
         }
         #endif

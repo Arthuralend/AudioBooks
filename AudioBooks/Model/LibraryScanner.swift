@@ -11,8 +11,10 @@ import CryptoKit
 struct LibraryScanner: Sendable {
     let root: URL
     let coversURL: URL
+    let convertedURL: URL
 
     static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "wav", "aif", "aiff", "aifc", "caf", "flac", "mp4", "alac"]
+        .union(OggOpus.extensions)
     static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "webp"]
     private static let ignoredRootFolders: Set<String> = ["Inbox", ".Trash", "tmp"]
 
@@ -34,12 +36,14 @@ struct LibraryScanner: Sendable {
     func scan(cached: [String: Book]) async -> [Book] {
         let fm = FileManager.default
         try? fm.createDirectory(at: coversURL, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: convertedURL, withIntermediateDirectories: true)
 
         var result: [Book] = []
         for candidate in findCandidates() {
             let fp = fingerprint(candidate.files)
             if let old = cached[candidate.id], old.fingerprint == fp,
-               old.coverFile.map({ fm.fileExists(atPath: coversURL.appendingPathComponent($0).path) }) ?? true {
+               old.coverFile.map({ fm.fileExists(atPath: coversURL.appendingPathComponent($0).path) }) ?? true,
+               old.tracks.allSatisfy({ $0.cachedFile.map { fm.fileExists(atPath: convertedURL.appendingPathComponent($0).path) } ?? true }) {
                 result.append(old)
                 continue
             }
@@ -52,6 +56,10 @@ struct LibraryScanner: Sendable {
         let used = Set(result.compactMap(\.coverFile))
         for name in (try? fm.contentsOfDirectory(atPath: coversURL.path)) ?? [] where !used.contains(name) {
             try? fm.removeItem(at: coversURL.appendingPathComponent(name))
+        }
+        let usedConverted = Set(result.flatMap { $0.tracks.compactMap(\.cachedFile) })
+        for name in (try? fm.contentsOfDirectory(atPath: convertedURL.path)) ?? [] where !usedConverted.contains(name) {
+            try? fm.removeItem(at: convertedURL.appendingPathComponent(name))
         }
         return result
     }
@@ -146,6 +154,7 @@ struct LibraryScanner: Sendable {
         let entry: FileEntry
         let duration: Double
         let metaTitle: String?
+        let cachedFile: String?
         let embedded: [(title: String?, start: Double, duration: Double)]
     }
 
@@ -158,13 +167,38 @@ struct LibraryScanner: Sendable {
         let languages = Locale.preferredLanguages
 
         for (index, entry) in c.files.enumerated() {
-            let asset = AVURLAsset(url: entry.url)
+            // Ogg Opus: переупаковываем в CAF (один раз, результат кэшируется).
+            var playURL = entry.url
+            var cachedFile: String?
+            var opusTags: OggOpus.Tags?
+            if OggOpus.extensions.contains(entry.url.pathExtension.lowercased()) {
+                let v = try? entry.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                let key = "\(entry.rel)|\(v?.fileSize ?? 0)|\(Int(v?.contentModificationDate?.timeIntervalSince1970 ?? 0))"
+                let name = Self.hash(key) + ".caf"
+                let dest = convertedURL.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: dest.path) {
+                    opusTags = OggOpus.readTags(entry.url)
+                } else {
+                    guard let tags = try? OggOpus.remux(entry.url, to: dest) else { continue }
+                    opusTags = tags
+                }
+                playURL = dest
+                cachedFile = name
+            }
+
+            let asset = AVURLAsset(url: playURL)
             guard let cmDuration = try? await asset.load(.duration) else { continue }
             let seconds = cmDuration.seconds
             guard seconds.isFinite, seconds > 0.5 else { continue }
 
             let meta = (try? await asset.load(.commonMetadata)) ?? []
-            let title = await string(meta, .commonKeyTitle)
+            var title = await string(meta, .commonKeyTitle)
+            if let opusTags {
+                title = title ?? opusTags.title
+                if album == nil { album = opusTags.album }
+                if artist == nil { artist = opusTags.artist }
+                if artwork == nil { artwork = opusTags.picture }
+            }
             if index == 0 { firstTitle = title }
             if album == nil { album = await string(meta, .commonKeyAlbumName) }
             if artist == nil { artist = await string(meta, .commonKeyArtist) }
@@ -184,7 +218,7 @@ struct LibraryScanner: Sendable {
                     embedded.append((title: chapterTitle, start: start, duration: dur))
                 }
             }
-            infos.append(FileInfo(entry: entry, duration: seconds, metaTitle: title, embedded: embedded))
+            infos.append(FileInfo(entry: entry, duration: seconds, metaTitle: title, cachedFile: cachedFile, embedded: embedded))
         }
         guard !infos.isEmpty else { return nil }
 
@@ -196,7 +230,7 @@ struct LibraryScanner: Sendable {
         var chapters: [Chapter] = []
         var offset = 0.0
         for info in infos {
-            tracks.append(Track(relativePath: info.entry.rel, duration: info.duration))
+            tracks.append(Track(relativePath: info.entry.rel, duration: info.duration, cachedFile: info.cachedFile))
             if !info.embedded.isEmpty {
                 for ch in info.embedded {
                     chapters.append(Chapter(
