@@ -13,7 +13,7 @@ struct LibraryScanner: Sendable {
     let coversURL: URL
     let convertedURL: URL
 
-    static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "wav", "aif", "aiff", "aifc", "caf", "flac", "mp4", "alac"]
+    static let audioExtensions: Set<String> = Set(["mp3", "m4a", "m4b", "aac", "wav", "aif", "aiff", "aifc", "caf", "flac", "mp4", "alac"])
         .union(OggOpus.extensions)
     static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "webp"]
     private static let ignoredRootFolders: Set<String> = ["Inbox", ".Trash", "tmp"]
