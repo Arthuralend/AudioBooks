@@ -5,13 +5,12 @@ enum PlayerSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
+/// Главный экран приложения: текущая книга.
 struct PlayerView: View {
-    enum Style { case full, sidebar }
-    let style: Style
+    var isWide: Bool
 
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
-    @Environment(\.dismiss) private var dismiss
     @AppStorage(Prefs.skipBack) private var skipBack: Double = 15
     @AppStorage(Prefs.skipForward) private var skipForward: Double = 30
     @State private var sheet: PlayerSheet?
@@ -20,27 +19,27 @@ struct PlayerView: View {
     var body: some View {
         if let book = player.book {
             GeometryReader { geo in
-                let coverSize = min(geo.size.width - 64, geo.size.height * (style == .full ? 0.42 : 0.36), 400)
                 VStack(spacing: 0) {
                     header(book)
-                    Spacer(minLength: 8)
-                    CoverView(book: book, cornerRadius: 22)
-                        .frame(width: max(120, coverSize), height: max(120, coverSize))
-                        .shadow(color: Theme.shadow, radius: 24, y: 12)
-                        .scaleEffect(player.isPlaying ? 1 : 0.92)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.7), value: player.isPlaying)
-                    Spacer(minLength: 12)
+                    cover(book)
+                        .frame(maxWidth: 420, maxHeight: geo.size.height * 0.46)
+                        .padding(.vertical, 14)
+                        .frame(maxHeight: .infinity)
                     titles(book)
                     scrubber(book)
-                        .padding(.top, 18)
+                        .padding(.top, 16)
                     controls
-                        .padding(.top, 14)
-                    Spacer(minLength: 10)
+                        .padding(.top, 10)
                     bottomBar(book)
+                        .padding(.top, 14)
+                    if !isWide {
+                        LibraryHandle().padding(.top, 16)
+                    }
                 }
+                .frame(maxWidth: 560)
                 .padding(.horizontal, 24)
-                .padding(.top, style == .full ? 10 : 18)
-                .padding(.bottom, 18)
+                .padding(.top, 10)
+                .padding(.bottom, isWide ? 24 : 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background { PlayerBackground(book: book) }
@@ -65,18 +64,55 @@ struct PlayerView: View {
 
     // MARK: - Parts
 
+    /// Обложка. Двойное нажатие слева или справа — перемотка.
+    private func cover(_ book: Book) -> some View {
+        CoverView(book: book, cornerRadius: 7)
+            .overlay {
+                HStack(spacing: 0) {
+                    Color.clear.contentShape(Rectangle()).onTapGesture(count: 2) { player.skipBackward() }
+                    Color.clear.contentShape(Rectangle()).onTapGesture(count: 2) { player.skipForward() }
+                }
+                .accessibilityHidden(true)
+            }
+            .shadow(color: Theme.shadow, radius: 5, x: 1, y: 3)
+            .shadow(color: Theme.shadow, radius: 26, y: 16)
+            .overlay(alignment: .bottom) {
+                if let origin = player.returnPosition {
+                    Button { player.undoJump() } label: {
+                        Label("Вернуться на \(Fmt.clock(origin))", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.background)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(Theme.text, in: Capsule())
+                            .fixedSize()
+                    }
+                    .buttonStyle(.plain)
+                    .offset(y: 14)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy, value: player.returnPosition)
+    }
+
     private func header(_ book: Book) -> some View {
         HStack {
-            if style == .full {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 17, weight: .bold))
-                        .frame(width: 40, height: 40)
-                        .background(Theme.surfaceHigh.opacity(0.7), in: Circle())
+            Group {
+                if isWide {
+                    Button { player.isLibraryOpen.toggle() } label: {
+                        Image(systemName: "sidebar.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .frame(width: 40, height: 40)
+                            .background(Theme.surfaceHigh.opacity(0.7), in: Circle())
+                    }
+                    .buttonStyle(TransportButtonStyle())
+                    .help(player.isLibraryOpen ? "Скрыть библиотеку" : "Показать библиотеку")
+                    .accessibilityLabel(player.isLibraryOpen ? "Скрыть библиотеку" : "Показать библиотеку")
+                } else {
+                    airPlay
                 }
-                .buttonStyle(TransportButtonStyle())
-                .keyboardShortcut(.cancelAction)
             }
+            .frame(width: 40, height: 40)
             Spacer()
             VStack(spacing: 2) {
                 Text("Сейчас играет")
@@ -94,12 +130,18 @@ struct PlayerView: View {
                 Button { player.addBookmark() } label: { Label("Добавить закладку", systemImage: "bookmark") }
                 Button { sheet = .bookmarks } label: { Label("Закладки", systemImage: "bookmark.square") }
                 Button { sheet = .chapters } label: { Label("Главы", systemImage: "list.bullet") }
+                if book.coverFile == nil {
+                    Button {
+                        library.nextCoverStyle(for: book)
+                        player.refreshArtwork()
+                    } label: { Label("Другая обложка", systemImage: "paintpalette") }
+                }
                 Divider()
                 Button {
                     library.setFinished(book.id, true)
                     player.pause()
                 } label: { Label("Отметить прослушанной", systemImage: "checkmark.circle") }
-                Button { player.seek(to: 0) } label: { Label("Начать сначала", systemImage: "backward.end") }
+                Button { player.jump(to: 0) } label: { Label("Начать сначала", systemImage: "backward.end") }
                 #if os(macOS)
                 Button { library.revealInFinder(book) } label: { Label("Показать в Finder", systemImage: "folder") }
                 #endif
@@ -164,7 +206,7 @@ struct PlayerView: View {
                 value: min(1, max(0, fraction)),
                 seed: book.seed &+ player.currentChapterIndex,
                 onChanging: { scrubValue = $0 },
-                onCommit: { v in player.seek(to: range.lowerBound + v * length) }
+                onCommit: { v in player.jump(to: range.lowerBound + v * length) }
             )
             HStack {
                 Text(Fmt.clock(shownTime - range.lowerBound))
@@ -263,15 +305,17 @@ struct PlayerView: View {
             .buttonStyle(PillButtonStyle())
             .help("Главы и закладки")
 
-            #if os(iOS)
-            RoutePicker()
-                .frame(width: 38, height: 38)
-            #else
-            RoutePicker(player: player.avPlayer)
-                .frame(width: 34, height: 34)
-            #endif
+            if isWide { airPlay }
         }
         .frame(maxWidth: 460)
+    }
+
+    private var airPlay: some View {
+        #if os(iOS)
+        RoutePicker().frame(width: 38, height: 38)
+        #else
+        RoutePicker(player: player.avPlayer).frame(width: 34, height: 34)
+        #endif
     }
 
     @ViewBuilder
@@ -290,13 +334,9 @@ struct PlayerBackground: View {
     var body: some View {
         ZStack {
             Theme.background
-            ArtworkImage(book: book)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .blur(radius: 90)
-                .opacity(0.22)
-                .clipped()
+            CoverBackdrop(book: book).opacity(0.38)
             LinearGradient(
-                colors: [Theme.background.opacity(0.2), Theme.background.opacity(0.85), Theme.background],
+                colors: [Theme.background.opacity(0.1), Theme.background.opacity(0.8), Theme.background],
                 startPoint: .top, endPoint: .bottom
             )
         }
@@ -347,5 +387,51 @@ struct SleepTimerMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Таймер сна")
+    }
+}
+
+// MARK: - Library handle
+
+/// Свёрнутая библиотека внизу плеера: нажмите или потяните вверх.
+struct LibraryHandle: View {
+    @Environment(Player.self) private var player
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let others = library.books.filter { $0.id != player.book?.id }
+            .sorted { recency($0) > recency($1) }
+            .prefix(3)
+        Button { player.isLibraryOpen = true } label: {
+            HStack(spacing: 12) {
+                if !others.isEmpty {
+                    HStack(alignment: .bottom, spacing: 4) {
+                        ForEach(Array(others)) { book in
+                            CoverView(book: book, cornerRadius: 2.5).frame(width: 27, height: 36, alignment: .bottom)
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Библиотека").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text("Книг: \(library.books.count)").font(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.up")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 56)
+            .card(radius: 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(DragGesture(minimumDistance: 15).onEnded { g in
+            if g.translation.height < -25 { player.isLibraryOpen = true }
+        })
+        .accessibilityHint("Открывает список книг")
+    }
+
+    private func recency(_ book: Book) -> Date {
+        library.progress(for: book.id).lastPlayed ?? book.addedAt
     }
 }

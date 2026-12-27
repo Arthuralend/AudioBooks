@@ -1,0 +1,47 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  covers:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - name: Covers
+        run: |
+          swiftc -o coversheet ci/CoverSheet/main.swift AudioBooks/Design/GeneratedCover.swift AudioBooks/Design/Theme.swift
+          mkdir -p shots && ./coversheet shots/covers.png
+      - name: Print
+        run: |
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 75 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "@@BEGIN $(basename "$f" .png)"; base64 -i "${f%.png}.jpg" | fold -w 4000; echo; echo "@@END"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: covers, path: shots/*.png }
+
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioBooks.xcodeproj -scheme AudioBooks -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath dd \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build.log | grep -E "error:|BUILD"
+      - name: Shoot
+        run: ci/screenshots.sh
+      - name: Print
+        if: always()
+        run: |
+          for f in shots/*.png; do
+            sips -Z 1300 -s format jpeg -s formatOptions 65 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "@@BEGIN $(basename "$f" .png)"; base64 -i "${f%.png}.jpg" | fold -w 4000; echo; echo "@@END"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots/*.png }

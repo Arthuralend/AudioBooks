@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import MediaPlayer
 import Observation
+import SwiftUI
 #if os(iOS)
 import UIKit
 #else
@@ -30,8 +31,12 @@ final class Player {
     /// Оставшееся время таймера сна (секунды), если он включён.
     private(set) var sleepRemaining: TimeInterval?
     private(set) var sleepAtChapterEnd = false
-    /// Развернут ли полноэкранный плеер (на узких экранах).
-    var isExpanded = false
+    /// Открыта ли библиотека: выдвижная панель на iPhone, боковая колонка на Mac и iPad.
+    var isLibraryOpen = false
+    /// Откуда мы «прыгнули» — чтобы вернуться после случайной перемотки.
+    private(set) var returnPosition: Double?
+    /// Широкий экран: библиотека и плеер помещаются рядом.
+    @ObservationIgnored var isWide = false
     /// Короткое уведомление внизу экрана («Закладка добавлена»).
     var toast: String?
 
@@ -47,6 +52,7 @@ final class Player {
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
     @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var returnTask: Task<Void, Never>?
 
     init(library: Library) {
         self.library = library
@@ -92,13 +98,20 @@ final class Player {
         rate = (Prefs.perBookSpeedOn ? p.speed : nil) ?? Prefs.defaultRateValue
         position = start
         lastChapterIndex = newBook.chapterIndex(at: start)
-        library.markOpened(newBook.id)
+        returnPosition = nil
+        if autoplay { library.markOpened(newBook.id) }
         UserDefaults.standard.set(newBook.id, forKey: Prefs.lastBookID)
 
         loadTrack(containing: start)
         loadArtwork(for: newBook)
         updateNowPlaying()
         if autoplay { play() }
+    }
+
+    /// Выбор книги в библиотеке: начинает играть и на узком экране сворачивает библиотеку.
+    func choose(_ newBook: Book) {
+        open(newBook)
+        if !isWide { isLibraryOpen = false }
     }
 
     /// Восстанавливает последнюю книгу при запуске (без автозапуска).
@@ -134,7 +147,8 @@ final class Player {
         avPlayer.replaceCurrentItem(with: nil)
         isPlaying = false
         book = nil
-        isExpanded = false
+        returnPosition = nil
+        if !isWide { isLibraryOpen = false } // без книги библиотека и так на весь экран
         cancelSleepTimer()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         UserDefaults.standard.removeObject(forKey: Prefs.lastBookID)
@@ -165,6 +179,7 @@ final class Player {
     func play() {
         guard let book else { return }
         activateAudioSession()
+        if library.progress(for: book.id).finished { library.setFinished(book.id, false) }
         if position >= book.duration - 0.5 {
             seek(to: 0)
         } else if let pausedAt, Prefs.smartRewindOn {
@@ -197,11 +212,33 @@ final class Player {
         guard let book else { return }
         let clamped = max(0, min(time, book.duration - 0.25))
         position = clamped
+        pausedAt = nil // место выбрано вручную — умная перемотка не нужна
         lastChapterIndex = book.chapterIndex(at: clamped)
         loadTrack(containing: clamped)
         if isPlaying { avPlayer.playImmediately(atRate: Float(rate)) }
         saveProgress()
         updateNowPlaying()
+    }
+
+    /// Большой прыжок (глава, закладка, скраббер) с возможностью вернуться.
+    func jump(to time: Double) {
+        let origin = returnPosition ?? position // несколько прыжков подряд — возвращаемся к началу
+        seek(to: time)
+        guard abs(position - origin) > 45 else { returnPosition = nil; return }
+        returnPosition = origin
+        returnTask?.cancel()
+        returnTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.returnPosition = nil
+        }
+    }
+
+    func undoJump() {
+        guard let origin = returnPosition else { return }
+        returnTask?.cancel()
+        returnPosition = nil
+        seek(to: origin)
     }
 
     func skipBackward() { seek(to: position - Prefs.skipBackSeconds) }
@@ -210,21 +247,21 @@ final class Player {
     func nextChapter() {
         guard let book else { return }
         let i = currentChapterIndex
-        if i + 1 < book.chapters.count { seek(to: book.chapters[i + 1].start) }
+        if i + 1 < book.chapters.count { jump(to: book.chapters[i + 1].start) }
     }
 
     func previousChapter() {
         guard let book, let chapter = currentChapter else { return }
         let i = currentChapterIndex
         if position - chapter.start > 3 || i == 0 {
-            seek(to: chapter.start)
+            jump(to: chapter.start)
         } else {
-            seek(to: book.chapters[i - 1].start)
+            jump(to: book.chapters[i - 1].start)
         }
     }
 
     func play(chapter: Chapter) {
-        seek(to: chapter.start)
+        jump(to: chapter.start)
         if !isPlaying { play() }
     }
 
@@ -528,11 +565,25 @@ final class Player {
         let file = book.coverFile
         let dir = library.coversURL
         Task {
-            let image = await CoverCache.shared.image(named: file, in: dir)
+            // Нет картинки — на экран блокировки идёт дизайнерская обложка.
+            let image = await CoverCache.shared.image(named: file, in: dir) ?? self.renderGeneratedCover(book)
             guard self.book?.id == id else { return }
             self.artwork = image.map(Player.makeArtwork)
             self.updateNowPlaying()
         }
+    }
+
+    private func renderGeneratedCover(_ book: Book) -> CGImage? {
+        let renderer = ImageRenderer(content: GeneratedCover(
+            title: book.title, author: book.author ?? book.collection, style: library.coverStyle(for: book)
+        ).frame(width: 300, height: 300))
+        renderer.scale = 2
+        return renderer.cgImage
+    }
+
+    /// Обновляет картинку на экране блокировки после смены дизайна обложки.
+    func refreshArtwork() {
+        if let book { loadArtwork(for: book) }
     }
 
     /// Создаётся вне главного актора: MediaPlayer вызывает обработчик с любого потока.

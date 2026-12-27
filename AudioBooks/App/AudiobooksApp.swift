@@ -10,7 +10,9 @@ struct AudiobooksApp: App {
         NavigationAppearance.apply()
         let library = Library()
         _library = State(initialValue: library)
-        _player = State(initialValue: Player(library: library))
+        let player = Player(library: library)
+        player.restoreLastSession() // сразу показываем книгу, на которой остановились
+        _player = State(initialValue: player)
     }
 
     var body: some Scene {
@@ -22,9 +24,9 @@ struct AudiobooksApp: App {
                 .tint(Theme.accent)
                 .onOpenURL { url in library.importItems([url]) }
                 .task {
-                    player.restoreLastSession()
                     await library.rescan()
                     player.syncWithLibrary()
+                    player.restoreLastSession()
                 }
         }
         #if os(macOS)
@@ -55,7 +57,13 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Импортировать аудиокниги…") { library.isImporterPresented = true }
+            Button("Импортировать аудиокниги…") {
+                player.isLibraryOpen = true // окно выбора открывается из библиотеки
+                Task {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    library.isImporterPresented = true
+                }
+            }
                 .keyboardShortcut("o")
             #if os(macOS)
             Button("Показать папку библиотеки") { library.revealInFinder() }
@@ -63,6 +71,14 @@ struct AppCommands: Commands {
             #endif
             Button("Обновить библиотеку") { Task { await library.rescan() } }
                 .keyboardShortcut("r")
+        }
+
+        CommandGroup(before: .toolbar) {
+            Button(player.isLibraryOpen ? "Скрыть библиотеку" : "Показать библиотеку") {
+                withAnimation(.snappy) { player.isLibraryOpen.toggle() }
+            }
+            .keyboardShortcut("l")
+            .disabled(player.book == nil)
         }
 
         CommandMenu("Воспроизведение") {

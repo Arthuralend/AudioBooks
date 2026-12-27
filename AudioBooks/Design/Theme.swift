@@ -26,6 +26,10 @@ enum Theme {
     static let hairline = Color(light: Color(hex: 0x1F1E1D, opacity: 0.10), dark: Color(hex: 0xF5F4EE, opacity: 0.10))
     static let track = Color(light: Color(hex: 0x1F1E1D, opacity: 0.12), dark: Color(hex: 0xF5F4EE, opacity: 0.16))
     static let shadow = Color(light: Color(hex: 0x3D3929, opacity: 0.14), dark: Color.black.opacity(0.40))
+    // Деревянная полка
+    static let plankEdge = Color(light: Color(hex: 0xF3E6D2), dark: Color(hex: 0x7A6A55))
+    static let plankTop = Color(light: Color(hex: 0xE4D3B8), dark: Color(hex: 0x65573F))
+    static let plankBottom = Color(light: Color(hex: 0xCDB896), dark: Color(hex: 0x4C4130))
     static let steel = Color(hex: 0x8A8780)
 
     static var accentGradient: LinearGradient {

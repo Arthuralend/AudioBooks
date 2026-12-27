@@ -32,6 +32,8 @@ nonisolated struct BookProgress: Codable, Sendable {
     var finished = false
     var speed: Double?
     var bookmarks: [Bookmark] = []
+    /// Номер дизайнерской обложки (если у книги нет своей картинки).
+    var coverStyle: Int?
 }
 
 nonisolated struct Book: Codable, Hashable, Identifiable, Sendable {

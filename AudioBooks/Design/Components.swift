@@ -3,92 +3,61 @@ import AVKit
 
 // MARK: - Covers
 
-/// Картинка обложки (заполняет доступное место).
-struct ArtworkImage: View {
+/// Обложка книги в её настоящих пропорциях: картинка (часто квадратная)
+/// или дизайнерская обложка, если картинки нет. Вписывается в отведённое место.
+struct CoverView: View {
+    let book: Book
+    var cornerRadius: CGFloat = 6
+
+    @Environment(Library.self) private var library
+    @State private var image: CGImage?
+
+    var body: some View {
+        content
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.hairline, lineWidth: 0.5)
+            }
+            .task(id: book.coverFile) {
+                image = await CoverCache.shared.image(named: book.coverFile, in: library.coversURL)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let image {
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+        } else if book.coverFile != nil {
+            Theme.surfaceHigh.aspectRatio(1, contentMode: .fit) // картинка ещё загружается
+        } else {
+            GeneratedCover(title: book.title, author: book.author ?? book.collection, style: library.coverStyle(for: book))
+                .aspectRatio(GeneratedCover.aspect, contentMode: .fit)
+        }
+    }
+}
+
+/// Мягкий цветной фон из обложки: размытая картинка или тон дизайнерской обложки.
+struct CoverBackdrop: View {
     let book: Book
     @Environment(Library.self) private var library
     @State private var image: CGImage?
 
     var body: some View {
-        ZStack {
-            if let image {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                PlaceholderArtwork(book: book)
-            }
-        }
-        .task(id: book.coverFile) {
-            image = await CoverCache.shared.image(named: book.coverFile, in: library.coversURL)
-        }
-    }
-}
-
-/// Квадратная обложка со скруглением.
-struct CoverView: View {
-    let book: Book
-    var cornerRadius: CGFloat = 14
-
-    var body: some View {
         Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay { ArtworkImage(book: book) }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Theme.hairline, lineWidth: 0.75)
-            }
-    }
-}
-
-/// Обложка-заглушка: «книжный переплёт» с волной, как на иконке.
-struct PlaceholderArtwork: View {
-    let book: Book
-
-    // Приглушённые «бумажные» тона: терракота, шалфей, сланец, охра, слива.
-    private static let palettes: [[Color]] = [
-        [Color(hex: 0xD97757), Color(hex: 0xB85A3C)],
-        [Color(hex: 0x7D8B6A), Color(hex: 0x5E6B4E)],
-        [Color(hex: 0x6A7B8C), Color(hex: 0x4C5A69)],
-        [Color(hex: 0xC4A77D), Color(hex: 0xA08559)],
-        [Color(hex: 0x8C6A7B), Color(hex: 0x6B4C5C)],
-    ]
-
-    var body: some View {
-        let colors = Self.palettes[book.seed % Self.palettes.count]
-        GeometryReader { geo in
-            let w = geo.size.width
-            ZStack(alignment: .topLeading) {
-                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                // корешок
-                Rectangle()
-                    .fill(Color.black.opacity(0.25))
-                    .frame(width: w * 0.06)
-                Rectangle()
-                    .fill(Theme.onAccent.opacity(0.25))
-                    .frame(width: 1)
-                    .offset(x: w * 0.06)
-                VStack(alignment: .leading, spacing: w * 0.03) {
-                    WaveGlyph(bars: 7)
-                        .fill(Theme.onAccent.opacity(0.9))
-                        .frame(width: w * 0.32, height: w * 0.16)
-                    Spacer(minLength: 0)
-                    Text(book.title)
-                        .font(.system(size: max(9, w * 0.105), weight: .medium, design: .serif))
-                        .foregroundStyle(Theme.onAccent)
-                        .lineLimit(4)
-                        .minimumScaleFactor(0.5)
-                    Text(book.displayAuthor)
-                        .font(.system(size: max(7, w * 0.065), weight: .medium))
-                        .foregroundStyle(Theme.onAccent.opacity(0.75))
-                        .lineLimit(1)
+                if let image {
+                    Image(decorative: image, scale: 1).resizable().scaledToFill().blur(radius: 90)
+                } else if book.coverFile == nil {
+                    GeneratedCover.paper(library.coverStyle(for: book))
                 }
-                .padding(.leading, w * 0.14)
-                .padding([.top, .bottom, .trailing], w * 0.09)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-        }
+            .clipped()
+            .task(id: book.coverFile) {
+                image = await CoverCache.shared.image(named: book.coverFile, in: library.coversURL)
+            }
     }
 }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct RootView: View {
     @Environment(Library.self) private var library
@@ -7,48 +8,56 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wide = geo.size.width >= 900
+            let wide = geo.size.width >= 780
             HStack(spacing: 0) {
-                NavigationStack {
-                    LibraryView(isWide: wide)
+                if player.book == nil {
+                    // Ничего не выбрано — библиотека и есть главный экран.
+                    NavigationStack { LibraryView(isWide: wide) }
+                } else {
+                    if wide, player.isLibraryOpen {
+                        NavigationStack { LibraryView(isWide: true) }
+                            .frame(width: min(520, max(350, geo.size.width * 0.42)))
+                            .transition(.move(edge: .leading))
+                        Rectangle().fill(Theme.hairline).frame(width: 1).ignoresSafeArea()
+                    }
+                    PlayerView(isWide: wide)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .onDrop(of: [.fileURL, .folder, .audio] + OggOpus.contentTypes, isTargeted: nil) { providers in
+                            DropImporter.handle(providers, library: library)
+                            return true
+                        }
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if !wide, player.book != nil {
+            }
+            .animation(.snappy(duration: 0.35), value: player.isLibraryOpen)
+            .animation(.snappy(duration: 0.35), value: player.book == nil)
+            .onChange(of: wide, initial: true) { _, isWide in
+                player.isWide = isWide
+                player.isLibraryOpen = isWide
+                #if DEBUG
+                // Для снимков экрана в CI: -demoLibraryOpen YES
+                if UserDefaults.standard.bool(forKey: "demoLibraryOpen") { player.isLibraryOpen = true }
+                #endif
+            }
+            .sheet(isPresented: Binding(
+                get: { player.isLibraryOpen && !wide && player.book != nil },
+                set: { player.isLibraryOpen = $0 }
+            )) {
+                NavigationStack { LibraryView(isWide: false) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
                         MiniPlayerBar()
                             .padding(.horizontal, 10)
                             .padding(.bottom, 6)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                }
-
-                if wide, player.book != nil {
-                    Rectangle().fill(Theme.hairline).frame(width: 1).ignoresSafeArea()
-                    PlayerView(style: .sidebar)
-                        .frame(width: min(440, max(360, geo.size.width * 0.34)))
-                        .transition(.move(edge: .trailing))
-                }
-            }
-            .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.book?.id)
-            .onChange(of: wide) { _, _ in player.isExpanded = false }
-            .sheet(isPresented: Binding(
-                get: { player.isExpanded && !wide },
-                set: { player.isExpanded = $0 }
-            )) {
-                PlayerView(style: .full)
                     .environment(library)
                     .environment(player)
-                    #if os(macOS)
-                    .frame(minWidth: 440, idealWidth: 480, minHeight: 680, idealHeight: 760)
-                    #else
                     .presentationDragIndicator(.visible)
                     .presentationBackground(Theme.background)
-                    #endif
             }
         }
         .background(AppBackground())
         .overlay(alignment: .top) { ToastView() }
         #if os(macOS)
-        .frame(minWidth: 720, minHeight: 540)
+        .frame(minWidth: 800, minHeight: 600)
         #endif
         .onChange(of: scenePhase) { _, phase in
             switch phase {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Компактный плеер внизу экрана (iPhone, узкое окно).
+/// Компактный плеер внизу открытой библиотеки. Нажатие сворачивает библиотеку.
 struct MiniPlayerBar: View {
     @Environment(Player.self) private var player
     @AppStorage(Prefs.skipBack) private var skipBack: Double = 15
@@ -9,7 +9,7 @@ struct MiniPlayerBar: View {
     var body: some View {
         if let book = player.book {
             HStack(spacing: 12) {
-                CoverView(book: book, cornerRadius: 9)
+                CoverView(book: book, cornerRadius: 4)
                     .frame(width: 48, height: 48)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -67,12 +67,7 @@ struct MiniPlayerBar: View {
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.hairline))
             .shadow(color: Theme.shadow, radius: 16, y: 6)
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .onTapGesture { player.isExpanded = true }
-            .gesture(
-                DragGesture(minimumDistance: 20).onEnded { g in
-                    if g.translation.height < -30 { player.isExpanded = true }
-                }
-            )
+            .onTapGesture { player.isLibraryOpen = false }
             .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
         }
     }

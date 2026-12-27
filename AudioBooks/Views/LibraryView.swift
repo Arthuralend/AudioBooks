@@ -52,6 +52,7 @@ struct LibraryView: View {
     @State private var showSettings = false
     @State private var bookToDelete: Book?
     @State private var isDropTargeted = false
+    @State private var width: CGFloat = 0
 
     var body: some View {
         @Bindable var library = library
@@ -62,7 +63,7 @@ struct LibraryView: View {
                     EmptyLibraryView()
                         .padding(.top, 40)
                 } else {
-                    if search.isEmpty, filter == .all, let book = player.book ?? library.recentBook {
+                    if player.book == nil, search.isEmpty, filter == .all, let book = library.recentBook {
                         ContinueListeningCard(book: book)
                     }
                     FilterBar(filter: $filter)
@@ -70,13 +71,15 @@ struct LibraryView: View {
                         ContentUnavailableView.search(text: search)
                             .padding(.top, 30)
                     } else if layout == .grid {
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: 148, maximum: 210), spacing: 18, alignment: .top)],
-                            alignment: .leading,
-                            spacing: 24
-                        ) {
-                            ForEach(visibleBooks) { book in
-                                BookGridCell(book: book, onDelete: { bookToDelete = book })
+                        ForEach(groups, id: \.title) { group in
+                            if let title = group.title {
+                                Text(title)
+                                    .font(Theme.serif(.title3, weight: .semibold))
+                                    .foregroundStyle(Theme.text)
+                                    .padding(.top, 6)
+                            }
+                            if width > 0 {
+                                BookShelf(books: group.books, width: width, onDelete: { bookToDelete = $0 })
                             }
                         }
                     } else {
@@ -88,7 +91,9 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .padding(.horizontal, 22)
             .padding(.top, 8)
             .padding(.bottom, 24)
             .animation(.snappy, value: filter)
@@ -181,14 +186,36 @@ struct LibraryView: View {
         return list
     }
 
+    /// При сортировке по автору — отдельная полка для каждого автора.
+    private var groups: [(title: String?, books: [Book])] {
+        let books = visibleBooks
+        guard sort == .author else { return [(nil, books)] }
+        var result: [(title: String?, books: [Book])] = []
+        for book in books {
+            if result.last?.title == book.displayAuthor {
+                result[result.count - 1].books.append(book)
+            } else {
+                result.append((book.displayAuthor, [book]))
+            }
+        }
+        return result
+    }
+
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        if !isWide, player.book != nil {
+            ToolbarItem(placement: .cancellationAction) {
+                Button { player.isLibraryOpen = false } label: {
+                    Label("Свернуть", systemImage: "chevron.down")
+                }
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
                 Picker("Вид", selection: $layout) {
-                    Label("Сетка", systemImage: "square.grid.2x2").tag(LibraryLayout.grid)
+                    Label("Полки", systemImage: "books.vertical").tag(LibraryLayout.grid)
                     Label("Список", systemImage: "list.bullet").tag(LibraryLayout.list)
                 }
                 .pickerStyle(.inline)

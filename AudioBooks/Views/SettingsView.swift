@@ -48,8 +48,11 @@ struct SettingsView: View {
                 LabeledContent("Книг", value: "\(library.books.count)")
                 LabeledContent("Общая длительность", value: Fmt.long(library.books.reduce(0) { $0 + $1.duration }))
                 Button {
-                    library.isImporterPresented = true
                     dismiss()
+                    Task { // ждём, пока закроются настройки
+                        try? await Task.sleep(nanoseconds: 600_000_000)
+                        library.isImporterPresented = true
+                    }
                 } label: {
                     Label("Импортировать папки или файлы", systemImage: "folder.badge.plus")
                 }

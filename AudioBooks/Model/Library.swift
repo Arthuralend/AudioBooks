@@ -98,6 +98,7 @@ final class Library {
             let result = await scanner.scan(cached: cached)
             books = result
             saveBooks()
+            assignCoverStyles()
         } while rescanRequested
         isScanning = false
     }
@@ -197,6 +198,41 @@ final class Library {
         var p = progress(for: id)
         p.speed = speed
         progress[id] = p
+        saveProgress()
+    }
+
+    // MARK: - Дизайнерские обложки
+
+    func coverStyle(for book: Book) -> Int {
+        progress[book.id]?.coverStyle ?? book.seed % GeneratedCover.count
+    }
+
+    /// Раздаёт обложки так, чтобы они не повторялись, пока не использованы все.
+    /// Уже выданные не меняются.
+    private func assignCoverStyles() {
+        let count = GeneratedCover.count
+        let plain = books.filter { $0.coverFile == nil }
+        var used = [Int](repeating: 0, count: count)
+        for book in plain {
+            if let style = progress[book.id]?.coverStyle { used[style % count] += 1 }
+        }
+        var changed = false
+        for book in plain.sorted(by: { $0.addedAt < $1.addedAt }) where progress[book.id]?.coverStyle == nil {
+            let least = used.min() ?? 0
+            let style = (0..<count).map { (book.seed + $0) % count }.first { used[$0] == least } ?? 0
+            used[style] += 1
+            var p = progress(for: book.id)
+            p.coverStyle = style
+            progress[book.id] = p
+            changed = true
+        }
+        if changed { saveProgress() }
+    }
+
+    func nextCoverStyle(for book: Book) {
+        var p = progress(for: book.id)
+        p.coverStyle = (coverStyle(for: book) + 1) % GeneratedCover.count
+        progress[book.id] = p
         saveProgress()
     }
 

@@ -132,7 +132,7 @@ struct ChaptersBookmarksView: View {
             List {
                 ForEach(items) { bm in
                     Button {
-                        player.seek(to: bm.time)
+                        player.jump(to: bm.time)
                         if !player.isPlaying { player.play() }
                         dismiss()
                     } label: {
