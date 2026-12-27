@@ -78,6 +78,7 @@ struct GeneratedCover: View {
                 }
             }
         }
+        .compositingGroup() // тень снаружи ложится на книгу целиком, а не на буквы
         .accessibilityElement()
         .accessibilityLabel(title)
     }
@@ -159,9 +160,10 @@ struct CoverArt {
         case 0: // веер
             for i in 0..<n {
                 let t = CGFloat(i) / CGFloat(n)
-                art.lines.move(to: CGPoint(x: w * (0.07 + 0.5 * t), y: h))
-                art.lines.addQuadCurve(to: CGPoint(x: w, y: b.minY + b.height * 0.55 * t),
-                                       control: CGPoint(x: w * (0.62 + 0.14 * t), y: h - b.height * 0.30 * (1 - t)))
+                let x = w * (0.10 + 0.72 * t)
+                art.lines.move(to: CGPoint(x: x, y: h))
+                art.lines.addQuadCurve(to: CGPoint(x: w, y: b.minY + (h - b.minY) * 0.86 * t),
+                                       control: CGPoint(x: x + (w - x) * 0.72, y: h - (h - b.minY) * 0.22 * (1 - t)))
             }
         case 1: // волны
             for i in 0..<n {
@@ -231,9 +233,9 @@ struct CoverArt {
             }
             art.fills.append((Path(ellipseIn: circle(cx, cy, r * 0.2)), 0.6))
         case 8: // ветка
-            let from = CGPoint(x: b.minX + b.width * 0.04, y: b.maxY)
+            let from = CGPoint(x: b.minX + b.width * 0.04, y: b.maxY - b.height * 0.16)
             let to = CGPoint(x: b.maxX - b.width * 0.04, y: b.minY + b.height * 0.12)
-            let ctrl = CGPoint(x: b.midX, y: b.maxY - b.height * 0.05)
+            let ctrl = CGPoint(x: b.midX, y: b.maxY - b.height * 0.22)
             art.lines.move(to: from)
             art.lines.addQuadCurve(to: to, control: ctrl)
             var leaves = Path()
@@ -245,7 +247,7 @@ struct CoverArt {
                                 y: u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y)
                 let dir = atan2(2 * u * (ctrl.y - from.y) + 2 * t * (to.y - ctrl.y),
                                 2 * u * (ctrl.x - from.x) + 2 * t * (to.x - ctrl.x))
-                let len = b.height * (0.42 - 0.14 * t)
+                let len = b.height * (0.38 - 0.12 * t)
                 for side: CGFloat in [-1, 1] {
                     let a = dir + side * 0.85
                     let tip = CGPoint(x: p.x + cos(a) * len, y: p.y + sin(a) * len)
@@ -307,15 +309,15 @@ struct CoverArt {
             }
         case 13: // ступени
             let steps = 6
-            let bottom = tiny ? b.maxY : h
-            for k in 0..<(n - 3) {
-                let shift = b.height * 0.13 * CGFloat(k)
-                art.lines.move(to: CGPoint(x: 0, y: bottom + shift))
+            let bottom = h, rise = (bottom - b.minY) / CGFloat(steps), run = w / CGFloat(steps)
+            for k in 0..<(tiny ? 3 : 5) {
+                // каждая следующая лестница сдвинута по диагонали вниз
+                let d = rise * 0.3 * CGFloat(k)
+                art.lines.move(to: CGPoint(x: d, y: bottom + d))
                 for i in 0..<steps {
-                    let x = w * CGFloat(i) / CGFloat(steps), x2 = w * CGFloat(i + 1) / CGFloat(steps)
-                    let y = bottom - (bottom - b.minY) * CGFloat(i + 1) / CGFloat(steps) + shift
-                    art.lines.addLine(to: CGPoint(x: x, y: y))
-                    art.lines.addLine(to: CGPoint(x: x2, y: y))
+                    let y = bottom - rise * CGFloat(i + 1) + d
+                    art.lines.addLine(to: CGPoint(x: run * CGFloat(i) + d, y: y))
+                    art.lines.addLine(to: CGPoint(x: run * CGFloat(i + 1) + d, y: y))
                 }
             }
         case 14: // чешуя

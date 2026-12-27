@@ -23,7 +23,12 @@ jobs:
         with: { name: covers, path: shots/*.png }
 
   app:
+    name: app / ${{ matrix.device }}
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, se, ipad]
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app
@@ -34,7 +39,7 @@ jobs:
             -destination "generic/platform=iOS Simulator" -derivedDataPath dd \
             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build.log | grep -E "error:|BUILD"
       - name: Shoot
-        run: ci/screenshots.sh
+        run: ci/screenshots.sh ${{ matrix.device }}
       - name: Print
         if: always()
         run: |
@@ -44,4 +49,4 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: screenshots, path: shots/*.png }
+        with: { name: "screenshots-${{ matrix.device }}", path: shots/*.png }

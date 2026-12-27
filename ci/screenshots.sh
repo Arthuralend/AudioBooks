@@ -1,5 +1,5 @@
 #!/bin/bash
-# Снимки экрана приложения в симуляторе с демонстрационными книгами.
+# Снимки экрана приложения в симуляторе с демонстрационными книгами: screenshots.sh iphone|se|ipad
 set -euo pipefail
 OUT="$PWD/shots"; mkdir -p "$OUT"
 APP=dd/Build/Products/Debug-iphonesimulator/Audiobooks.app
@@ -54,10 +54,9 @@ shoot() { # тип_устройства имя
   xcrun simctl shutdown "$id"
 }
 
-xcrun simctl list devicetypes | grep -E "iPhone|iPad" | tail -25
-PHONE=$(xcrun simctl list devicetypes | grep -oE "com.apple.CoreSimulator.SimDeviceType.iPhone-1[67]-Pro$|com.apple.CoreSimulator.SimDeviceType.iPhone-1[67]-Pro\)" | tr -d ')' | tail -1)
-SE=$(xcrun simctl list devicetypes | grep -oE "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation" | tail -1)
-PAD=$(xcrun simctl list devicetypes | grep -oE "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11[A-Za-z0-9-]*" | tail -1)
-shoot "$PHONE" iphone
-[ -n "$SE" ] && shoot "$SE" se || true
-shoot "$PAD" ipad
+type_of() { xcrun simctl list devicetypes | grep -oE "com\.apple\.CoreSimulator\.SimDeviceType\.$1" | tail -1; }
+case "$1" in
+  iphone) shoot "$(type_of 'iPhone-1[67]-Pro')" iphone ;;
+  se)     shoot "$(type_of 'iPhone-SE-3rd-generation')" se ;;
+  ipad)   shoot "$(type_of 'iPad-Pro-11[A-Za-z0-9-]*')" ipad ;;
+esac
