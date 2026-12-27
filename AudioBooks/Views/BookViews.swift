@@ -25,8 +25,8 @@ struct BookShelf: View {
                             ShelfBook(book: book, coverHeight: height, onDelete: { onDelete(book) })
                                 .frame(width: slot)
                         }
-                        Spacer(minLength: 0)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }

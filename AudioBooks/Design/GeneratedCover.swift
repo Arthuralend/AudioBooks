@@ -74,7 +74,7 @@ struct GeneratedCover: View {
                     .padding(.leading, w * 0.13)
                     .padding(.trailing, w * 0.07)
                     .padding(.top, w * 0.12)
-                    .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.62, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.55, alignment: .topLeading)
                 }
             }
         }

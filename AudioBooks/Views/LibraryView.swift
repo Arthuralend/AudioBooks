@@ -102,7 +102,7 @@ struct LibraryView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(AppBackground())
         .navigationTitle("Аудиокниги")
-        .searchable(text: $search, prompt: "Название или автор")
+        .searchable(text: $search, placement: Self.searchPlacement, prompt: "Название или автор")
         .toolbar { toolbarContent }
         .refreshable { await library.rescan() }
         .overlay(alignment: .bottom) { statusBanner }
@@ -153,6 +153,15 @@ struct LibraryView: View {
         } message: {
             Text("Файлы будут удалены с устройства вместе с прогрессом и закладками.")
         }
+    }
+
+    /// На iOS поиск вверху: внизу его закрывал бы мини-плеер.
+    private static var searchPlacement: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
     }
 
     // MARK: - Data
@@ -316,6 +325,7 @@ struct FilterBar: View {
                 }
             }
         }
+        .scrollClipDisabled()
     }
 }
 
@@ -338,6 +348,7 @@ struct EmptyLibraryView: View {
             }
             Text("Добавьте первую книгу")
                 .font(Theme.serif(.title, weight: .medium))
+                .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.text)
             Text(instructions)
                 .font(.callout)

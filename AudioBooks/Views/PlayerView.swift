@@ -115,10 +115,10 @@ struct PlayerView: View {
             .frame(width: 40, height: 40)
             Spacer()
             VStack(spacing: 2) {
-                Text("Сейчас играет")
+                Text(player.isPlaying ? "Сейчас играет" : "На паузе")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
-                if let collection = book.collection {
+                if let collection = book.collection, collection != book.displayAuthor {
                     Text(collection)
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary.opacity(0.8))

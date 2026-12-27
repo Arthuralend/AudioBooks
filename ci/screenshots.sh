@@ -49,8 +49,12 @@ shoot() { # тип_устройства имя
   xcrun simctl launch "$id" $BUNDLE -AppleLanguages '(ru)' -lastBookID "\"$book\"" -demoLibraryOpen YES >/dev/null; sleep 12
   xcrun simctl io "$id" screenshot "$OUT/$2-library.png"
   xcrun simctl terminate "$id" $BUNDLE
-  xcrun simctl launch "$id" $BUNDLE -AppleLanguages '(ru)' -lastBookID "\"$book\"" -demoLibraryOpen YES -appearance dark >/dev/null; sleep 12
+  xcrun simctl ui "$id" appearance dark
+  xcrun simctl launch "$id" $BUNDLE -AppleLanguages '(ru)' -lastBookID "\"$book\"" -demoLibraryOpen YES >/dev/null; sleep 12
   xcrun simctl io "$id" screenshot "$OUT/$2-dark.png"
+  xcrun simctl terminate "$id" $BUNDLE
+  xcrun simctl launch "$id" $BUNDLE -AppleLanguages '(ru)' -lastBookID "\"$book\"" >/dev/null; sleep 12
+  xcrun simctl io "$id" screenshot "$OUT/$2-darkplayer.png"
   xcrun simctl shutdown "$id"
 }
 
